@@ -24,21 +24,29 @@ struct ContentView: View {
     @ViewBuilder
     private var cameraPermissionContent: some View {
         if permissionController.state.canUseCamera {
-            ZStack(alignment: .top) {
-                ARViewContainer()
-                    .ignoresSafeArea()
+            if ARViewContainer.isWorldTrackingSupported {
+                ZStack(alignment: .top) {
+                    ARViewContainer()
+                        .ignoresSafeArea()
 
-                VStack(spacing: 4) {
-                    Text("ARビュー準備済み")
-                        .font(.headline)
+                    VStack(spacing: 4) {
+                        Text("AR Tracking実行中")
+                            .font(.headline)
 
-                    Text("ARセッションは次のステップで開始します。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        Text("端末をゆっくり動かしてください。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding()
+                    .background(.regularMaterial, in: .rect(cornerRadius: 12))
+                    .padding()
                 }
-                .padding()
-                .background(.regularMaterial, in: .rect(cornerRadius: 12))
-                .padding()
+            } else {
+                ContentUnavailableView(
+                    "AR Tracking非対応",
+                    systemImage: "arkit",
+                    description: Text("AR Trackingは対応するiPhoneまたはiPad実機で利用できます。")
+                )
             }
         } else {
             permissionContent
