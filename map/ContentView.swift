@@ -4,6 +4,9 @@ import SwiftUI
 struct ContentView: View {
     @State private var permissionController =
         CameraPermissionController()
+#if os(iOS)
+    @State private var arSessionController = ARSessionController()
+#endif
 
     var body: some View {
 #if os(iOS)
@@ -26,14 +29,14 @@ struct ContentView: View {
         if permissionController.state.canUseCamera {
             if ARViewContainer.isWorldTrackingSupported {
                 ZStack(alignment: .top) {
-                    ARViewContainer()
+                    ARViewContainer(sessionController: arSessionController)
                         .ignoresSafeArea()
 
                     VStack(spacing: 4) {
-                        Text("AR Tracking実行中")
+                        Text("トラッキング: \(arSessionController.trackingState.title)")
                             .font(.headline)
 
-                        Text("端末をゆっくり動かしてください。")
+                        Text(arSessionController.trackingState.guidance)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

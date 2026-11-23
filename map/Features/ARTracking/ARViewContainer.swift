@@ -5,6 +5,8 @@ import SwiftUI
 
 /// RealityKitのARViewをSwiftUIのView階層へ組み込みます。
 struct ARViewContainer: UIViewRepresentable {
+    let sessionController: ARSessionController
+
     static var isWorldTrackingSupported: Bool {
         ARWorldTrackingConfiguration.isSupported
     }
@@ -16,6 +18,7 @@ struct ARViewContainer: UIViewRepresentable {
             automaticallyConfigureSession: false
         )
 
+        arView.session.delegate = sessionController
         runWorldTrackingSession(in: arView)
         return arView
     }
@@ -26,6 +29,7 @@ struct ARViewContainer: UIViewRepresentable {
 
     static func dismantleUIView(_ arView: ARView, coordinator: Void) {
         arView.session.pause()
+        arView.session.delegate = nil
     }
 
     private func runWorldTrackingSession(in arView: ARView) {
