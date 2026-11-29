@@ -7,6 +7,7 @@ import Observation
 @Observable
 final class ARSessionController: NSObject {
     private(set) var trackingState: TrackingState = .notAvailable
+    private(set) var cameraPose: CameraPose?
 }
 
 extension ARSessionController: ARSessionDelegate {
@@ -18,6 +19,14 @@ extension ARSessionController: ARSessionDelegate {
 
         Task { @MainActor [weak self] in
             self?.trackingState = trackingState
+        }
+    }
+
+    nonisolated func session(_ session: ARSession, didUpdate frame: ARFrame) {
+        let cameraPose = CameraPose(frame: frame)
+
+        Task { @MainActor [weak self] in
+            self?.cameraPose = cameraPose
         }
     }
 }

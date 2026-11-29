@@ -39,6 +39,27 @@ struct ContentView: View {
                         Text(arSessionController.trackingState.guidance)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+
+                        if let cameraPose = arSessionController.cameraPose {
+                            Divider()
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("位置（メートル）")
+                                    .fontWeight(.semibold)
+
+                                Text(
+                                    "X: \(cameraPose.x, specifier: "%.2f")  Y: \(cameraPose.y, specifier: "%.2f")  Z: \(cameraPose.z, specifier: "%.2f")"
+                                )
+
+                                Text("姿勢（度）")
+                                    .fontWeight(.semibold)
+
+                                Text(
+                                    "Roll: \(cameraPose.rollDegrees, specifier: "%.1f")°  Pitch: \(cameraPose.pitchDegrees, specifier: "%.1f")°  Yaw: \(cameraPose.yawDegrees, specifier: "%.1f")°"
+                                )
+                            }
+                            .font(.caption.monospacedDigit())
+                        }
                     }
                     .padding()
                     .background(.regularMaterial, in: .rect(cornerRadius: 12))
