@@ -18,9 +18,8 @@ struct ARViewContainer: UIViewRepresentable {
             automaticallyConfigureSession: false
         )
 
-        sessionController.connect(to: arView.session)
         arView.session.delegate = sessionController
-        runWorldTrackingSession(in: arView)
+        sessionController.connect(to: arView.session)
         return arView
     }
 
@@ -38,18 +37,5 @@ struct ARViewContainer: UIViewRepresentable {
         arView.session.delegate = nil
     }
 
-    private func runWorldTrackingSession(in arView: ARView) {
-        guard Self.isWorldTrackingSupported else {
-            return
-        }
-
-        let configuration = ARWorldTrackingConfiguration()
-        configuration.worldAlignment = .gravity
-
-        arView.session.run(
-            configuration,
-            options: [.resetTracking, .removeExistingAnchors]
-        )
-    }
 }
 #endif

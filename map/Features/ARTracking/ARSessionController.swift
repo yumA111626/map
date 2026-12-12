@@ -11,7 +11,8 @@ final class ARSessionController: NSObject {
     private(set) var trackingState: TrackingState = .notAvailable
     private(set) var worldMappingStatus: ARFrame.WorldMappingStatus = .notAvailable
     private(set) var isSavingWorldMap = false
-    private(set) var worldMapSaveMessage: String?
+    private(set) var isLoadingWorldMap = false
+    private(set) var worldMapMessage: String?
     private(set) var cameraPose: CameraPose?
     private(set) var isCapturing = false
     private(set) var captureMessage: String?
@@ -37,38 +38,76 @@ final class ARSessionController: NSObject {
     }
 
     var canCapture: Bool {
-        trackingState == .normal && session != nil && !isCapturing
+        trackingState == .normal && session != nil && !isCapturing && !isLoadingWorldMap
     }
 
     var canSaveWorldMap: Bool {
-        session != nil && !isSavingWorldMap && (worldMappingStatus == .extending || worldMappingStatus == .mapped)
+        session != nil && !isSavingWorldMap && !isLoadingWorldMap
+            && (worldMappingStatus == .extending || worldMappingStatus == .mapped)
+    }
+
+    var canLoadWorldMap: Bool {
+        session != nil && !isSavingWorldMap && !isLoadingWorldMap && !isCapturing
     }
 
     func saveCurrentWorldMap() async {
         guard canSaveWorldMap, let session else { return }
         isSavingWorldMap = true
-        worldMapSaveMessage = nil
+        worldMapMessage = nil
         defer { isSavingWorldMap = false }
 
         let map: ARWorldMap
         do {
             map = try await session.currentWorldMap()
         } catch {
-            worldMapSaveMessage = "マップを取得できませんでした。周囲を映してから、もう一度お試しください。"
+            worldMapMessage = "マップを取得できませんでした。周囲を映してから、もう一度お試しください。"
             return
         }
 
         guard self.session === session else { return }
         do {
             try await worldMapStore.save(map)
-            worldMapSaveMessage = "マップをアプリ内に保存しました。"
+            worldMapMessage = "マップをアプリ内に保存しました。"
         } catch {
-            worldMapSaveMessage = "マップを保存できませんでした。端末の空き容量を確認して、もう一度お試しください。"
+            worldMapMessage = "マップを保存できませんでした。端末の空き容量を確認して、もう一度お試しください。"
+        }
+    }
+
+    func loadWorldMap() async {
+        guard canLoadWorldMap, let session else { return }
+        isLoadingWorldMap = true
+        worldMapMessage = nil
+        defer { isLoadingWorldMap = false }
+
+        do {
+            let map = try await worldMapStore.load()
+            guard self.session === session else { return }
+            trackingState = .notAvailable
+            worldMappingStatus = .notAvailable
+            cameraPose = nil
+            lastPoseUpdateTimestamp = nil
+            runWorldTrackingSession(session, initialWorldMap: map)
+            worldMapMessage = "保存マップを読み込みました。保存した場所にカメラを向けてください。"
+        } catch WorldMapStore.LoadError.missing {
+            worldMapMessage = "保存されたマップがありません。周囲を映してマップを保存してください。"
+        } catch WorldMapStore.LoadError.corrupt {
+            worldMapMessage = "保存マップのデータが破損しています。周囲を映して保存し直してください。"
+        } catch {
+            worldMapMessage = "保存マップを読み込めませんでした。もう一度お試しください。"
         }
     }
 
     func connect(to session: ARSession) {
         self.session = session
+        runWorldTrackingSession(session)
+    }
+
+    private func runWorldTrackingSession(_ session: ARSession, initialWorldMap: ARWorldMap? = nil) {
+        guard ARWorldTrackingConfiguration.isSupported else { return }
+        let configuration = ARWorldTrackingConfiguration()
+        configuration.worldAlignment = .gravity
+        configuration.initialWorldMap = initialWorldMap
+        session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
     }
 
     func disconnect(from session: ARSession) {

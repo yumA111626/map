@@ -76,7 +76,13 @@ struct ARTrackingView: View {
             .buttonStyle(.bordered)
             .disabled(!arSessionController.canSaveWorldMap)
 
-            if let message = arSessionController.worldMapSaveMessage {
+            Button(arSessionController.isLoadingWorldMap ? "読み込み中…" : "保存マップを読み込む") {
+                Task { await arSessionController.loadWorldMap() }
+            }
+            .buttonStyle(.bordered)
+            .disabled(!arSessionController.canLoadWorldMap)
+
+            if let message = arSessionController.worldMapMessage {
                 Text(message)
                     .font(.footnote)
             }
