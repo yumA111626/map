@@ -9,6 +9,9 @@ import UIKit
 @Observable
 final class ARSessionController: NSObject {
     private(set) var trackingState: TrackingState = .notAvailable
+    private(set) var relocalizationState: RelocalizationState = .inactive
+    private(set) var markerAnchor: ARAnchor?
+    private let markerName = "map.reference-marker"
     private(set) var worldMappingStatus: ARFrame.WorldMappingStatus = .notAvailable
     private(set) var isSavingWorldMap = false
     private(set) var isLoadingWorldMap = false
@@ -50,6 +53,31 @@ final class ARSessionController: NSObject {
         session != nil && !isSavingWorldMap && !isLoadingWorldMap && !isCapturing
     }
 
+    var canPlaceMarker: Bool {
+        session != nil && markerAnchor == nil && trackingState == .normal
+            && (relocalizationState == .inactive || relocalizationState == .aligned)
+            && !isSavingWorldMap && !isLoadingWorldMap
+    }
+
+    var visibleMarker: ARAnchor? {
+        switch relocalizationState {
+        case .inactive, .aligned: markerAnchor
+        case .awaitingTracking, .aligning: nil
+        }
+    }
+
+    func placeMarker(at result: ARRaycastResult?) {
+        guard canPlaceMarker, let session else { return }
+        guard let result else {
+            worldMapMessage = "平面が見つかりません。机や床をゆっくり映してからタップしてください。"
+            return
+        }
+        let anchor = ARAnchor(name: markerName, transform: result.worldTransform)
+        session.add(anchor: anchor)
+        markerAnchor = anchor
+        worldMapMessage = "目印を置きました。マップを保存してください。"
+    }
+
     func saveCurrentWorldMap() async {
         guard canSaveWorldMap, let session else { return }
         isSavingWorldMap = true
@@ -65,6 +93,10 @@ final class ARSessionController: NSObject {
         }
 
         guard self.session === session else { return }
+        if let markerAnchor, !map.anchors.contains(where: { $0.identifier == markerAnchor.identifier }) {
+            worldMapMessage = "目印をマップに反映中です。少し待ってからもう一度保存してください。"
+            return
+        }
         do {
             try await worldMapStore.save(map)
             worldMapMessage = "マップをアプリ内に保存しました。"
@@ -87,7 +119,6 @@ final class ARSessionController: NSObject {
             cameraPose = nil
             lastPoseUpdateTimestamp = nil
             runWorldTrackingSession(session, initialWorldMap: map)
-            worldMapMessage = "保存マップを読み込みました。保存した場所にカメラを向けてください。"
         } catch WorldMapStore.LoadError.missing {
             worldMapMessage = "保存されたマップがありません。周囲を映してマップを保存してください。"
         } catch WorldMapStore.LoadError.corrupt {
@@ -106,7 +137,10 @@ final class ARSessionController: NSObject {
         guard ARWorldTrackingConfiguration.isSupported else { return }
         let configuration = ARWorldTrackingConfiguration()
         configuration.worldAlignment = .gravity
+        configuration.planeDetection = [.horizontal]
         configuration.initialWorldMap = initialWorldMap
+        markerAnchor = initialWorldMap?.anchors.first { $0.name == markerName }
+        relocalizationState = initialWorldMap == nil ? .inactive : .awaitingTracking
         session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
     }
 
@@ -116,6 +150,8 @@ final class ARSessionController: NSObject {
         }
 
         self.session = nil
+        markerAnchor = nil
+        relocalizationState = .inactive
         worldMappingStatus = .notAvailable
     }
 
@@ -228,10 +264,11 @@ extension ARSessionController: ARSessionDelegate {
         _ session: ARSession,
         cameraDidChangeTrackingState camera: ARCamera
     ) {
-        let trackingState = TrackingState(camera.trackingState)
-
-        Task { @MainActor [weak self] in
-            self?.trackingState = trackingState
+        MainActor.assumeIsolated {
+            guard self.session === session else { return }
+            let tracking = TrackingState(camera.trackingState)
+            trackingState = tracking
+            relocalizationState.update(for: tracking)
         }
     }
 
