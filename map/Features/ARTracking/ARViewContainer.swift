@@ -18,6 +18,7 @@ struct ARViewContainer: UIViewRepresentable {
             automaticallyConfigureSession: false
         )
 
+        sessionController.connect(to: arView.session)
         arView.session.delegate = sessionController
         runWorldTrackingSession(in: arView)
         return arView
@@ -29,6 +30,11 @@ struct ARViewContainer: UIViewRepresentable {
 
     static func dismantleUIView(_ arView: ARView, coordinator: Void) {
         arView.session.pause()
+
+        if let sessionController = arView.session.delegate as? ARSessionController {
+            sessionController.disconnect(from: arView.session)
+        }
+
         arView.session.delegate = nil
     }
 

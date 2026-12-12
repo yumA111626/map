@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import UIKit
 
 /// カメラ権限の確認とAR Trackingの表示を担当する画面です。
 struct ARTrackingView: View {
@@ -39,6 +40,11 @@ struct ARTrackingView: View {
 
                     trackingInformation
                         .padding(.top, 88)
+
+                    VStack {
+                        Spacer()
+                        captureControls
+                    }
                 }
             } else {
                 ContentUnavailableView(
@@ -85,6 +91,66 @@ struct ARTrackingView: View {
         .padding()
         .glassEffect(.regular, in: .rect(cornerRadius: 12))
         .padding()
+    }
+
+    private var captureControls: some View {
+        VStack(spacing: 12) {
+            if let captureMessage = arSessionController.captureMessage {
+                Text(captureMessage)
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .glassEffect(
+                        .regular,
+                        in: .rect(cornerRadius: 10)
+                    )
+            }
+
+            ZStack {
+                if let image = arSessionController.lastCapturedImage {
+                    HStack {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 72, height: 72)
+                            .clipShape(.rect(cornerRadius: 12))
+                            .accessibilityLabel("最後に撮影した画像")
+
+                        Spacer()
+                    }
+                }
+
+                Button {
+                    Task {
+                        await arSessionController.captureCurrentFrame()
+                    }
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(.white.opacity(0.9))
+                            .frame(width: 64, height: 64)
+
+                        Circle()
+                            .stroke(.white, lineWidth: 4)
+                            .frame(width: 76, height: 76)
+
+                        if arSessionController.isCapturing {
+                            ProgressView()
+                                .tint(.black)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(!arSessionController.canCapture)
+                .opacity(arSessionController.canCapture ? 1 : 0.5)
+                .accessibilityLabel("撮影")
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 76)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 24)
     }
 
     private var permissionContent: some View {
