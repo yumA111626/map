@@ -9,6 +9,7 @@ import UIKit
 @Observable
 final class ARSessionController: NSObject {
     private(set) var trackingState: TrackingState = .notAvailable
+    private(set) var worldMappingStatus: ARFrame.WorldMappingStatus = .notAvailable
     private(set) var cameraPose: CameraPose?
     private(set) var isCapturing = false
     private(set) var captureMessage: String?
@@ -21,6 +22,16 @@ final class ARSessionController: NSObject {
     private let imageContext = CIContext(options: [
         .cacheIntermediates: false,
     ])
+
+    var worldMappingTitle: String {
+        switch worldMappingStatus {
+        case .notAvailable: "マップ未取得"
+        case .limited: "周囲の情報が不足"
+        case .extending: "周囲を記録中"
+        case .mapped: "見えている範囲を記録済み"
+        @unknown default: "不明"
+        }
+    }
 
     var canCapture: Bool {
         trackingState == .normal && session != nil && !isCapturing
@@ -36,6 +47,7 @@ final class ARSessionController: NSObject {
         }
 
         self.session = nil
+        worldMappingStatus = .notAvailable
     }
 
     func captureCurrentFrame() async {
@@ -156,9 +168,19 @@ extension ARSessionController: ARSessionDelegate {
 
     nonisolated func session(_ session: ARSession, didUpdate frame: ARFrame) {
         let cameraPose = CameraPose(frame: frame)
+        let mappingStatus = frame.worldMappingStatus
+        let sessionID = ObjectIdentifier(session)
 
         Task { @MainActor [weak self] in
-            self?.updateCameraPoseIfNeeded(cameraPose)
+            guard let self, let activeSession = self.session,
+                  ObjectIdentifier(activeSession) == sessionID else {
+                return
+            }
+
+            self.updateCameraPoseIfNeeded(cameraPose)
+            if self.worldMappingStatus != mappingStatus {
+                self.worldMappingStatus = mappingStatus
+            }
         }
     }
 }

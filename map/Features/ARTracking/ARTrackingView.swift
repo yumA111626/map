@@ -67,6 +67,9 @@ struct ARTrackingView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
+            Text("マッピング：\(arSessionController.worldMappingTitle)")
+                .font(.subheadline)
+
             if let cameraPose = arSessionController.cameraPose {
                 Divider()
 
