@@ -10,6 +10,8 @@ import UIKit
 final class ARSessionController: NSObject {
     private(set) var trackingState: TrackingState = .notAvailable
     private(set) var worldMappingStatus: ARFrame.WorldMappingStatus = .notAvailable
+    private(set) var isSavingWorldMap = false
+    private(set) var worldMapSaveMessage: String?
     private(set) var cameraPose: CameraPose?
     private(set) var isCapturing = false
     private(set) var captureMessage: String?
@@ -19,6 +21,7 @@ final class ARSessionController: NSObject {
     private var lastPoseUpdateTimestamp: TimeInterval?
     private weak var session: ARSession?
     private let captureStore = CaptureStore()
+    private let worldMapStore = WorldMapStore()
     private let imageContext = CIContext(options: [
         .cacheIntermediates: false,
     ])
@@ -35,6 +38,33 @@ final class ARSessionController: NSObject {
 
     var canCapture: Bool {
         trackingState == .normal && session != nil && !isCapturing
+    }
+
+    var canSaveWorldMap: Bool {
+        session != nil && !isSavingWorldMap && (worldMappingStatus == .extending || worldMappingStatus == .mapped)
+    }
+
+    func saveCurrentWorldMap() async {
+        guard canSaveWorldMap, let session else { return }
+        isSavingWorldMap = true
+        worldMapSaveMessage = nil
+        defer { isSavingWorldMap = false }
+
+        let map: ARWorldMap
+        do {
+            map = try await session.currentWorldMap()
+        } catch {
+            worldMapSaveMessage = "マップを取得できませんでした。周囲を映してから、もう一度お試しください。"
+            return
+        }
+
+        guard self.session === session else { return }
+        do {
+            try await worldMapStore.save(map)
+            worldMapSaveMessage = "マップをアプリ内に保存しました。"
+        } catch {
+            worldMapSaveMessage = "マップを保存できませんでした。端末の空き容量を確認して、もう一度お試しください。"
+        }
     }
 
     func connect(to session: ARSession) {

@@ -70,6 +70,17 @@ struct ARTrackingView: View {
             Text("マッピング：\(arSessionController.worldMappingTitle)")
                 .font(.subheadline)
 
+            Button(arSessionController.isSavingWorldMap ? "マップを保存中…" : "マップを保存") {
+                Task { await arSessionController.saveCurrentWorldMap() }
+            }
+            .buttonStyle(.bordered)
+            .disabled(!arSessionController.canSaveWorldMap)
+
+            if let message = arSessionController.worldMapSaveMessage {
+                Text(message)
+                    .font(.footnote)
+            }
+
             if let cameraPose = arSessionController.cameraPose {
                 Divider()
 
