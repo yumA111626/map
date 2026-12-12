@@ -35,7 +35,7 @@ struct ARTrackingView: View {
         if permissionController.state.canUseCamera {
             if ARViewContainer.isWorldTrackingSupported {
                 ZStack(alignment: .top) {
-                    ARViewContainer(sessionController: arSessionController)
+                    ARViewContainer(sessionController: arSessionController, marker: arSessionController.visibleMarker)
                         .ignoresSafeArea()
 
                     trackingInformation
@@ -66,6 +66,36 @@ struct ARTrackingView: View {
             Text(arSessionController.trackingState.guidance)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+
+            if let message = arSessionController.relocalizationState.message {
+                Text(message)
+                    .font(.subheadline)
+            }
+
+            Text("マッピング：\(arSessionController.worldMappingTitle)")
+                .font(.subheadline)
+
+            if arSessionController.canPlaceMarker {
+                Text("机や床をタップして目印を置けます。")
+                    .font(.caption)
+            }
+
+            Button(arSessionController.isSavingWorldMap ? "マップを保存中…" : "マップを保存") {
+                Task { await arSessionController.saveCurrentWorldMap() }
+            }
+            .buttonStyle(.bordered)
+            .disabled(!arSessionController.canSaveWorldMap)
+
+            Button(arSessionController.isLoadingWorldMap ? "読み込み中…" : "保存マップを読み込む") {
+                Task { await arSessionController.loadWorldMap() }
+            }
+            .buttonStyle(.bordered)
+            .disabled(!arSessionController.canLoadWorldMap)
+
+            if let message = arSessionController.worldMapMessage {
+                Text(message)
+                    .font(.footnote)
+            }
 
             if let cameraPose = arSessionController.cameraPose {
                 Divider()
