@@ -8,6 +8,22 @@ import Observation
 final class ARSessionController: NSObject {
     private(set) var trackingState: TrackingState = .notAvailable
     private(set) var cameraPose: CameraPose?
+
+    private let poseUpdateInterval: TimeInterval = 0.1
+    private var lastPoseUpdateTimestamp: TimeInterval?
+
+    private func updateCameraPoseIfNeeded(_ cameraPose: CameraPose) {
+        if let lastPoseUpdateTimestamp {
+            let elapsedTime = cameraPose.timestamp - lastPoseUpdateTimestamp
+
+            guard elapsedTime < 0 || elapsedTime >= poseUpdateInterval else {
+                return
+            }
+        }
+
+        lastPoseUpdateTimestamp = cameraPose.timestamp
+        self.cameraPose = cameraPose
+    }
 }
 
 extension ARSessionController: ARSessionDelegate {
@@ -26,7 +42,7 @@ extension ARSessionController: ARSessionDelegate {
         let cameraPose = CameraPose(frame: frame)
 
         Task { @MainActor [weak self] in
-            self?.cameraPose = cameraPose
+            self?.updateCameraPoseIfNeeded(cameraPose)
         }
     }
 }
